@@ -44,6 +44,6 @@ npm run build:workbuddy
 - [视频槽](references/video-slots.md)定义版位、跨技能交接、后续回填与本地内嵌。
 - [图度服务](references/todo-service.md)说明登录、模型发现、收费流程和重试行为。现有接口使用共享 Studio Gateway 授权。独立 PPT 产品授权和可查询的预扣报价仍需服务端提供。
 - [图度旁白](references/narration.md)和[能力路由](references/capabilities.md)说明何时优先用图度能力，以及如何回到 PPT Master 的原创作流程。
-- [第三方声明](THIRD_PARTY_NOTICES.md)记录底座和扩展的来源。
+- [授权与第三方声明](THIRD_PARTY_NOTICES.md)记录本项目 MIT 许可，以及上游、内置图标/音效、Python 依赖与图度云服务的授权条款。
 
 运行本地回归测试可用 `python -m unittest discover -s tests -v`。测试生图流程使用替身服务，不会调用网关或产生费用。
