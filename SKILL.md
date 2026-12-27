@@ -5,7 +5,7 @@ description: 使用 PPT Master 创建、改版或重建可编辑 PPTX、教学�
 
 # Todo PPT Creator
 
-从本文件定位技能根目录。每个会话首次实际创作前运行 `python <技能根目录>/scripts/todo_preflight.py`，按[启动检查](references/preflight.md)处理更新提示和登录状态。计划使用图度云服务时再用 `--cloud` 确认服务端授权。然后读 [PPT Master](core/ppt-master/SKILL.md)，运行其署名检查并按它的路由创作。项目初始化、内容策划、页面 SVG、备注、模板、原生动画、质量检查、预览和主 PPTX 导出均沿用该流程。
+从本文件定位技能根目录。每个会话首次实际创作前运行 `python <技能根目录>/scripts/todo_preflight.py`，按[启动检查](references/preflight.md)处理更新提示、登录状态以及 Python 依赖、EditPPT CLI、FFmpeg 的环境检查结果。计划使用图度云服务时再用 `--cloud` 确认服务端授权。然后读 [PPT Master](core/ppt-master/SKILL.md)，运行其署名检查并按它的路由创作。项目初始化、内容策划、页面 SVG、备注、模板、原生动画、质量检查、预览和主 PPTX 导出均沿用该流程。
 
 ## 按页选择表达方式
 
