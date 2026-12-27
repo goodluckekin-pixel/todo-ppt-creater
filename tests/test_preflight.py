@@ -78,6 +78,24 @@ def check_platform_key(timeout):
             stream.write("\ndef check_platform_key(timeout):\n    return False, True, 'rejected'\n")
         self.assertEqual(self.check("--cloud")["login"], {"status": "refresh_needed"})
 
+    def test_environment_reports_python_dependencies_and_editppt_cli(self):
+        payload = self.check()
+        env = payload["environment"]
+        self.assertIn(env["status"], ("ready", "action_required"))
+        self.assertEqual(env["python"]["required"], ">=3.10")
+        self.assertIsNotNone(env["python"]["version"])
+        self.assertTrue(env["python"]["interpreter"])
+        self.assertEqual(env["dependencies"]["requirements_file"], "core/ppt-master/requirements.txt")
+        self.assertGreater(env["dependencies"]["checked"], 0)
+        self.assertIsInstance(env["dependencies"]["missing"], list)
+        self.assertIn(env["editppt"]["status"], ("ready", "missing", "unavailable"))
+        self.assertIn(env["media"]["ffmpeg"], ("ready", "missing"))
+        self.assertIn(env["media"]["ffprobe"], ("ready", "missing"))
+        self.assertFalse(env["media"]["required"])
+        self.assertIsInstance(env["issues"], list)
+        self.assertFalse(any("ffmpeg" in issue.lower() for issue in env["issues"]))
+        self.assertIsInstance(env["install_commands"], list)
+
 
 if __name__ == "__main__":
     unittest.main()
