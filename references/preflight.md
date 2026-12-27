@@ -19,6 +19,15 @@ python scripts/todo_preflight.py --cloud
 
 普通检查读取共享账户的本地凭证状态，只输出状态。准备调用生图或 TTS 等云端能力时，用 `--cloud` 向图度验证现有 Studio 凭证。已有账号和设备授权流程由 [图度服务](todo-service.md) 复用。
 
+## 运行环境
+
+`environment` 字段同时检查本地运行条件，输出 `python`、`dependencies`、`editppt`、`media`、`issues` 和 `install_commands`：
+
+- 优先检查项目 `.venv` 的解释器（无 `.venv` 时用当前解释器），确认 Python 3.10+，并逐项核对 `core/ppt-master/requirements.txt` 中的依赖及最低版本（按当前 Python 版本评估环境标记）。
+- 检查 EditPPT CLI 是否可用：PATH 中的 `editppt`、项目 `.venv` 内的 `editppt.exe`/`editppt`，以及当前解释器的 `python -m editppt`，找到后执行 `--help` 验证。
+- 顺带报告 `ffmpeg` 与 `ffprobe` 状态（`media`）：标记为 `required: false`，仅逐页旁白、视频槽绑定与预览需要，**不参与 `status` 判定，也不要求安装**；静态 PPT 创作和本地导出不需要。
+- Python 版本、`dependencies` 或 `editppt` 有缺失时 `status=action_required`，并在 `install_commands` 给出针对实际解释器的一键安装命令；三者就绪即 `status=ready`。检查本身只读，不会自动安装任何依赖。
+
 | 状态 | 处理 |
 |---|---|
 | `verified` | 图度接受当前凭证，继续云端流程 |
