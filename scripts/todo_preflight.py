@@ -1,13 +1,15 @@
-"""Check Todo PPT Creator releases and shared login before creating a deck."""
+"""Check Todo PPT Creator releases, login, and local runtime before creating a deck."""
 
 import argparse
 from hashlib import sha256
+import importlib.metadata
 import json
 import math
 import os
 from pathlib import Path
 from queue import Empty, Queue
 import re
+import shutil
 import subprocess
 import sys
 from threading import Thread
@@ -21,6 +23,9 @@ from todo_service import service_script
 ROOT = Path(__file__).resolve().parents[1]
 CHECK_INTERVAL = 24 * 60 * 60
 MANIFEST_LIMIT = 64 * 1024
+MIN_PYTHON = (3, 10)
+REQUIREMENTS = ROOT / "core/ppt-master/requirements.txt"
+EDITPPT_CLI = ROOT / "extensions/image-to-editable-ppt/cli"
 
 AUTH_PROBE = """
 from contextlib import redirect_stderr, redirect_stdout
@@ -53,6 +58,17 @@ def probe(path, verify):
 
 
 print(json.dumps({"status": probe(sys.argv[1], sys.argv[2] == "cloud")}))
+"""
+
+ENV_PROBE = """
+import importlib.metadata, json, sys
+dists = {}
+for dist in importlib.metadata.distributions():
+    name = dist.metadata.get("Name")
+    if name:
+        dists[name] = dist.version
+print(json.dumps({"version": ".".join(str(part) for part in sys.version_info[:3]),
+                  "distributions": dists}))
 """
 
 
@@ -198,6 +214,175 @@ def login_status(explicit, mode):
         return {"status": "adapter_unavailable"}
 
 
+def marker_matches(marker):
+    if not marker:
+        return True
+    text = marker.replace('"', "").replace("'", "")
+    match = re.fullmatch(r"python_version\s*(>=|<=|>|<|==|!=)\s*([0-9.]+)", text)
+    if not match:
+        return True
+    operator, value = match.groups()
+    current = sys.version_info[:2]
+    parts = tuple(int(part) for part in value.split("."))[:2]
+    target = (parts + (0,))[:2]
+    return {
+        ">=": current >= target,
+        "<=": current <= target,
+        ">": current > target,
+        "<": current < target,
+        "==": current == target,
+        "!=": current != target,
+    }[operator]
+
+
+def version_key(value):
+    parts = [int(part) for part in re.findall(r"\d+", value)]
+    return tuple(parts[:4]) or (0,)
+
+
+def requirement_entries():
+    if not REQUIREMENTS.is_file():
+        return []
+    entries = []
+    for raw in REQUIREMENTS.read_text(encoding="utf-8").splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line or line.startswith("-"):
+            continue
+        marker = ""
+        if ";" in line:
+            line, marker = line.split(";", 1)
+            line, marker = line.strip(), marker.strip()
+        if not marker_matches(marker):
+            continue
+        match = re.match(r"^([A-Za-z0-9._-]+)\s*(?:>=\s*([0-9][0-9.]*))?\s*$", line)
+        if match:
+            entries.append((match.group(1), match.group(2)))
+    return entries
+
+
+def normalize_name(name):
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def runtime_interpreter():
+    for relative in (".venv/Scripts/python.exe", ".venv/bin/python"):
+        path = ROOT / relative
+        if path.is_file():
+            return str(path)
+    return sys.executable
+
+
+def runtime_probe(python):
+    if Path(python).resolve() == Path(sys.executable).resolve():
+        dists = {}
+        for dist in importlib.metadata.distributions():
+            name = dist.metadata.get("Name")
+            if name:
+                dists[normalize_name(name)] = dist.version
+        return {"version": ".".join(str(part) for part in sys.version_info[:3]),
+                "distributions": dists}
+    try:
+        result = subprocess.run([python, "-X", "utf8", "-c", ENV_PROBE],
+                                capture_output=True, encoding="utf-8", timeout=15)
+        if result.returncode == 0:
+            data = json.loads(result.stdout)
+            return {"version": data["version"],
+                    "distributions": {normalize_name(k): v for k, v in data["distributions"].items()}}
+    except (OSError, ValueError, subprocess.TimeoutExpired, KeyError, TypeError):
+        pass
+    return {"version": None, "distributions": {}}
+
+
+def dependency_status(distributions):
+    missing = []
+    entries = requirement_entries()
+    for name, minimum in entries:
+        installed = distributions.get(normalize_name(name))
+        if installed is None or (minimum and version_key(installed) < version_key(minimum)):
+            missing.append({
+                "package": name,
+                "required": f">={minimum}" if minimum else "",
+                "installed": installed,
+            })
+    return {
+        "status": "ready" if not missing else "missing",
+        "requirements_file": "core/ppt-master/requirements.txt",
+        "checked": len(entries),
+        "missing": missing,
+    }
+
+
+def probe_command(command, timeout=8):
+    try:
+        result = subprocess.run(command, capture_output=True, timeout=timeout)
+        return result.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def editppt_status():
+    candidates = []
+    found = shutil.which("editppt")
+    if found:
+        candidates.append(found)
+    for relative in (".venv/Scripts/editppt.exe", ".venv/bin/editppt"):
+        path = ROOT / relative
+        if path.is_file():
+            candidates.append(str(path))
+    for path in candidates:
+        if probe_command([path, "--help"]):
+            return {"status": "ready", "path": path}
+    if probe_command([sys.executable, "-m", "editppt", "--help"]):
+        return {"status": "ready", "path": f"{sys.executable} -m editppt"}
+    return {"status": "missing" if not candidates else "unavailable",
+            "path": candidates[0] if candidates else None}
+
+
+def media_status():
+    return {
+        "ffmpeg": "ready" if shutil.which("ffmpeg") else "missing",
+        "ffprobe": "ready" if shutil.which("ffprobe") else "missing",
+        "required": False,
+        "note": "Only needed for narration synthesis, video-slot binding, and preview; not required for static decks.",
+    }
+
+
+def environment_status():
+    python = runtime_interpreter()
+    probe = runtime_probe(python)
+    version = probe["version"]
+    python_ok = bool(version and version_key(version) >= MIN_PYTHON)
+    dependencies = dependency_status(probe["distributions"])
+    editppt = editppt_status()
+    media = media_status()
+    issues = []
+    commands = []
+    if not python_ok:
+        issues.append("Python 3.10+ runtime is required.")
+    else:
+        executable = f'"{python}"' if " " in python else python
+        if dependencies["missing"]:
+            issues.append(f'{len(dependencies["missing"])} Python dependencies are missing or outdated.')
+            commands.append(f"{executable} -m pip install -r core/ppt-master/requirements.txt")
+        if editppt["status"] != "ready":
+            issues.append("EditPPT CLI is not available.")
+            commands.append(f"{executable} -m pip install {EDITPPT_CLI.as_posix()}")
+    return {
+        "status": "ready" if not issues else "action_required",
+        "python": {
+            "interpreter": python,
+            "version": version,
+            "required": ">=3.10",
+            "status": "ready" if python_ok else "missing",
+        },
+        "dependencies": dependencies,
+        "editppt": editppt,
+        "media": media,
+        "issues": issues,
+        "install_commands": commands,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cloud", action="store_true", help="Verify the cached Studio key with Todo")
@@ -214,6 +399,7 @@ def main():
         "update": {"local_version": local, "status": "managed"}
         if args.no_update else update_status(local, source, cache),
         "login": login_status(args.service, "cloud" if args.cloud else "local"),
+        "environment": environment_status(),
     }, ensure_ascii=False))
 
 
