@@ -1,0 +1,9 @@
+.venv/
+/.todo-ppt/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.env
+/projects/
+/output/
+/dist/

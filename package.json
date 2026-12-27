@@ -1,0 +1,23 @@
+{
+  "name": "do-ppt-creater",
+  "version": "1.0.1",
+  "description": "创建、改版和重建可编辑 PPTX 或教学课件，按需使用图度生图、逐页配音和视频槽。",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/goodluckekin-pixel/todo-ppt-creater.git"
+  },
+  "scripts": {
+    "build:workbuddy": "node tools/build-workbuddy.mjs"
+  },
+  "files": [
+    "SKILL.md",
+    "README.md",
+    "THIRD_PARTY_NOTICES.md",
+    "version.json",
+    "references/",
+    "scripts/",
+    "tools/",
+    "core/ppt-master/",
+    "extensions/image-to-editable-ppt/"
+  ]
+}
