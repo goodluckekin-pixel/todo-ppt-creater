@@ -2,6 +2,8 @@
 
 `todo-ppt-creater` 是在 PPT Master 上增加图度生图、图片可编辑重建和按需视频槽的创作技能，支持教学课件、汇报、模板及已有 PPTX 改版。
 
+可以直接输入「帮我做一个小学五年级的太阳系八大行星教学 PPT，6 页」。[Creative Director](references/creative-director.md) 根据简短需求判断内容深度、视觉和动画，并把决策带入 PPT Master 原生工作流。普通创作沿用 Quick Mode，需要规划确认或指定其他交付方式时遵守原生路由。
+
 ## 使用
 
 在当前工作区让 Codex 读取 [SKILL.md](SKILL.md)，或将此目录作为完整技能安装到支持目录型技能的宿主，再调用 `$todo-ppt-creater`。项目使用 Python 3.10+。Windows 上可以用 `uv python find` 定位解释器。
@@ -41,7 +43,8 @@ npm run build:workbuddy
 
 - [启动检查](references/preflight.md)说明版本清单、24 小时自动检查和图度登录校验。
 - [图片重建](references/images.md)介绍从 GPT Image 设计稿到 PPT Master 原生页面的衔接。
-- [视频槽](references/video-slots.md)定义版位、跨技能交接、后续回填与本地内嵌。
+- [视频槽](references/video-slots.md)说明如何在 PPT 交付后征询关键页的视频增强需求，以及怎样回填并交付含视频版。
+- [链接式 HTML 视频预览](references/html-preview.md)说明如何把逐页 SVG、旁白、动画和字幕打包成零 FFmpeg 依赖的单文件 HTML，并在 PPT 中放可点击链接。
 - [图度服务](references/todo-service.md)说明登录、模型发现、收费流程和重试行为。现有接口使用共享 Studio Gateway 授权。独立 PPT 产品授权和可查询的预扣报价仍需服务端提供。
 - [图度旁白](references/narration.md)和[能力路由](references/capabilities.md)说明何时优先用图度能力，以及如何回到 PPT Master 的原创作流程。
 - [授权与第三方声明](THIRD_PARTY_NOTICES.md)记录本项目 MIT 许可，以及上游、内置图标/音效、Python 依赖与图度云服务的授权条款。

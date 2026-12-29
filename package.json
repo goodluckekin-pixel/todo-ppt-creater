@@ -1,6 +1,6 @@
 {
   "name": "@chutuhao/todo-ppt-creater",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "创建、改版和重建可编辑 PPTX 或教学课件，按需使用图度生图、逐页配音和视频槽。",
   "author": "Todo",
   "license": "MIT",
